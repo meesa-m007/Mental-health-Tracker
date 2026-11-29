@@ -31,24 +31,30 @@ export async function saveCheckIn(userId: string, checkIn: Omit<CheckIn, 'check_
 
 export async function getCheckIns(userId: string, days: number = 30): Promise<CheckIn[]> {
   const checkInsRef = collection(db, 'checkIns');
-  const cutoffDate = new Date();
-  cutoffDate.setDate(cutoffDate.getDate() - days);
-  const cutoffStr = cutoffDate.toISOString().split('T')[0];
 
+  // Query only by user_id, then filter/sort/limit in TypeScript
   const q = query(
     checkInsRef,
-    where('user_id', '==', userId),
-    where('log_date', '>=', cutoffStr),
-    orderBy('log_date', 'desc'),
-    limit(days)
+    where('user_id', '==', userId)
   );
 
   const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({
+  const allCheckIns = snapshot.docs.map(doc => ({
     check_in_id: doc.id,
     ...doc.data(),
     created_at: doc.data().created_at?.toDate?.() || new Date(),
   })) as CheckIn[];
+
+  // Calculate cutoff date
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - days);
+  const cutoffStr = cutoffDate.toISOString().split('T')[0];
+
+  // Filter by log_date >= cutoff, sort by log_date descending, limit to days
+  return allCheckIns
+    .filter(c => c.log_date >= cutoffStr)
+    .sort((a, b) => b.log_date.localeCompare(a.log_date))
+    .slice(0, days);
 }
 
 export async function getCheckInForDate(userId: string, date: string): Promise<CheckIn | null> {
