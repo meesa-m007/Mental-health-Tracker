@@ -8,13 +8,14 @@ import { getCheckIns } from '@/lib/firestore';
 import type { CheckIn } from '@/lib/types';
 import { TrendChart } from '@/components/TrendChart';
 import { Calendar, TrendingUp, Brain, AlertCircle, Lightbulb, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
-import { getCalendarDays, formatDateKey, getMoodYellowShade, getMoodTextColor, getDailyQuote, isToday } from '@/lib/utils';
+import { getCalendarDays, formatDateKey, getMoodYellowShade, getMoodTextColor, getDailyQuote, isToday, getTodayDateKey } from '@/lib/utils';
 
 interface AIInsight {
   summary: string;
   suggestions: string[];
   generated_at: string;
   cached?: boolean;
+  fallback?: boolean;
 }
 
 export default function DashboardPage() {
@@ -70,8 +71,14 @@ export default function DashboardPage() {
       if (response.ok) {
         const data = await response.json();
         setInsight(data);
+        // Clear error if we got data (even if fallback)
+        if (data && !data.error) {
+          setInsightError('');
+        }
       } else {
-        setInsightError('Unable to load insights');
+        // Try to get error details from response
+        const errorData = await response.json().catch(() => ({}));
+        setInsightError(errorData.error || 'Unable to load insights');
       }
     } catch {
       setInsightError('Unable to load insights');
@@ -93,8 +100,13 @@ export default function DashboardPage() {
       if (response.ok) {
         const data = await response.json();
         setInsight(data);
+        // Clear error if we got data (even if fallback)
+        if (data && !data.error) {
+          setInsightError('');
+        }
       } else {
-        setInsightError('Unable to refresh insights');
+        const errorData = await response.json().catch(() => ({}));
+        setInsightError(errorData.error || 'Unable to refresh insights');
       }
     } catch {
       setInsightError('Unable to refresh insights');
@@ -103,7 +115,7 @@ export default function DashboardPage() {
     }
   };
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = getTodayDateKey();
   const todayCheckIn = checkIns.find(c => c.log_date === today);
 
   // Create a map of check-ins by date for quick lookup
@@ -252,6 +264,11 @@ export default function DashboardPage() {
                     <>
                       <span className="w-2 h-2 rounded-full bg-green-500" />
                       Cached from {new Date(insight.generated_at).toLocaleDateString()}
+                    </>
+                  ) : insight.fallback ? (
+                    <>
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      Using fallback insight
                     </>
                   ) : (
                     <>

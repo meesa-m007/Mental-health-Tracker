@@ -8,9 +8,9 @@ import { saveCheckIn, getCheckInForDate } from '@/lib/firestore';
 import type { MoodScore, Activity, SleepQuality } from '@/lib/types';
 import { MOOD_COLORS, MOOD_LABELS, ACTIVITY_OPTIONS, SLEEP_QUALITY_OPTIONS } from '@/lib/types';
 import { Save, AlertCircle, CheckCircle, Moon } from 'lucide-react';
-import { getMoodYellowShade, getMoodTextColor } from '@/lib/utils';
+import { getMoodYellowShade, getMoodTextColor, getTodayDateKey } from '@/lib/utils';
 
-const TODAY = new Date().toISOString().split('T')[0];
+const TODAY = getTodayDateKey();
 
 export default function CheckInPage() {
   const { user, loading: authLoading } = useAuth();

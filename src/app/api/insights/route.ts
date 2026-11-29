@@ -169,6 +169,43 @@ Return JSON: { "summary": "...", "suggestions": ["...", "...", "..."] }`;
   return { summary, suggestions: suggestions.slice(0, 3) };
 }
 
+// Fallback insight for when everything else fails
+function getFallbackInsight(checkIns: any[]): { summary: string; suggestions: string[] } {
+  if (checkIns.length === 0) {
+    return {
+      summary: 'Welcome to brainexe! Start your first check-in to begin tracking your mood and sleep patterns.',
+      suggestions: [
+        'Complete a daily check-in to unlock personalized insights.',
+        'Track your mood, sleep, and activities consistently.',
+        'Patterns emerge over time with regular logging.',
+      ],
+    };
+  }
+
+  if (checkIns.length < 3) {
+    return {
+      summary: `You've completed ${checkIns.length} check-in${checkIns.length === 1 ? '' : 's'}. Keep going to unlock personalized insights.`,
+      suggestions: [
+        'Aim for at least 3 check-ins per week to see patterns.',
+        'Consistent tracking helps identify what affects your mood most.',
+        'Try logging at the same time each day for best results.',
+      ],
+    };
+  }
+
+  const moodScores = checkIns.map(c => c.mood_score).filter(Boolean);
+  const avgMood = moodScores.reduce((a, b) => a + b, 0) / moodScores.length;
+
+  return {
+    summary: `Your average mood over ${checkIns.length} days is ${avgMood.toFixed(1)}/5. Patterns will become clearer with more data.`,
+    suggestions: [
+      'Keep up the consistent tracking — patterns emerge over time.',
+      'Consider adding a brief walk or stretch to your daily routine.',
+      'Stay hydrated and limit late-day caffeine for better sleep.',
+    ],
+  };
+}
+
 export async function GET(request: NextRequest) {
   try {
     const userId = await verifyAuth(request);
@@ -196,12 +233,16 @@ export async function GET(request: NextRequest) {
     const insight = await generateAIInsight(checkIns, userId);
 
     // Save new insight
-    await saveAIInsight(userId, {
-      period_start: checkIns[checkIns.length - 1]?.log_date || new Date().toISOString().split('T')[0],
-      period_end: checkIns[0]?.log_date || new Date().toISOString().split('T')[0],
-      summary: insight.summary,
-      suggestions: insight.suggestions,
-    });
+    try {
+      await saveAIInsight(userId, {
+        period_start: checkIns[checkIns.length - 1]?.log_date || new Date().toISOString().split('T')[0],
+        period_end: checkIns[0]?.log_date || new Date().toISOString().split('T')[0],
+        summary: insight.summary,
+        suggestions: insight.suggestions,
+      });
+    } catch (saveError) {
+      console.warn('Failed to save AI insight (non-blocking):', saveError);
+    }
 
     return NextResponse.json({
       summary: insight.summary,
@@ -211,6 +252,25 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('AI Insight error:', error);
+
+    // Try to provide a fallback insight even on error
+    try {
+      const userId = await verifyAuth(request);
+      if (userId) {
+        const checkIns = await getCheckIns(userId, 30);
+        const fallback = getFallbackInsight(checkIns);
+        return NextResponse.json({
+          summary: fallback.summary,
+          suggestions: fallback.suggestions,
+          generated_at: new Date().toISOString(),
+          cached: false,
+          fallback: true,
+        });
+      }
+    } catch (fallbackError) {
+      console.error('Fallback insight failed:', fallbackError);
+    }
+
     return NextResponse.json(
       { error: 'Failed to generate insight' },
       { status: 500 }
@@ -229,12 +289,16 @@ export async function POST(request: NextRequest) {
     const checkIns = await getCheckIns(userId, 30);
     const insight = await generateAIInsight(checkIns, userId);
 
-    await saveAIInsight(userId, {
-      period_start: checkIns[checkIns.length - 1]?.log_date || new Date().toISOString().split('T')[0],
-      period_end: checkIns[0]?.log_date || new Date().toISOString().split('T')[0],
-      summary: insight.summary,
-      suggestions: insight.suggestions,
-    });
+    try {
+      await saveAIInsight(userId, {
+        period_start: checkIns[checkIns.length - 1]?.log_date || new Date().toISOString().split('T')[0],
+        period_end: checkIns[0]?.log_date || new Date().toISOString().split('T')[0],
+        summary: insight.summary,
+        suggestions: insight.suggestions,
+      });
+    } catch (saveError) {
+      console.warn('Failed to save AI insight (non-blocking):', saveError);
+    }
 
     return NextResponse.json({
       summary: insight.summary,
@@ -244,6 +308,25 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('AI Insight error:', error);
+
+    // Try to provide a fallback insight even on error
+    try {
+      const userId = await verifyAuth(request);
+      if (userId) {
+        const checkIns = await getCheckIns(userId, 30);
+        const fallback = getFallbackInsight(checkIns);
+        return NextResponse.json({
+          summary: fallback.summary,
+          suggestions: fallback.suggestions,
+          generated_at: new Date().toISOString(),
+          cached: false,
+          fallback: true,
+        });
+      }
+    } catch (fallbackError) {
+      console.error('Fallback insight failed:', fallbackError);
+    }
+
     return NextResponse.json(
       { error: 'Failed to generate insight' },
       { status: 500 }
