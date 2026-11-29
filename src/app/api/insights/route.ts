@@ -129,7 +129,7 @@ async function generateAIInsight(checkIns: any[], userId: string) {
 
   // Try to enhance with AI service if configured
   const aiApiKey = process.env.AI_SERVICE_API_KEY;
-  if (aiApiKey && aiApiKey !== 'your_ai_api_key_here') {
+  if (aiApiKey && aiApiKey !== 'process.env.AI_SERVICE_API_KEY') {
     try {
       const prompt = `As a supportive wellness coach, provide a brief (2-3 sentences) encouraging summary and 3 actionable self-care suggestions based on this anonymized data:
 - Average mood: ${avgMood.toFixed(1)}/5
@@ -139,14 +139,14 @@ async function generateAIInsight(checkIns: any[], userId: string) {
 - Top activities: ${topActivities.join(', ') || 'none logged'}
 Return JSON: { "summary": "...", "suggestions": ["...", "...", "..."] }`;
 
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${aiApiKey}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: 'gpt-4o-mini',
+          model: 'llama-3.1-8b-instant',
           messages: [
             { role: 'system', content: 'You are a supportive wellness coach. Keep responses concise, encouraging, and actionable.' },
             { role: 'user', content: prompt }
