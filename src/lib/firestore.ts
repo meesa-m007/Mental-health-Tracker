@@ -111,17 +111,28 @@ export async function getLatestAIInsight(userId: string): Promise<AIInsight | nu
 // Support Resources
 export async function getSupportResources(region?: string): Promise<SupportResource[]> {
   const resourcesRef = collection(db, 'supportResources');
-  let q = query(resourcesRef, where('is_verified', '==', true), orderBy('category'), orderBy('name'));
-
-  if (region) {
-    q = query(resourcesRef, where('is_verified', '==', true), where('region', '==', region), orderBy('category'), orderBy('name'));
-  }
+  // Simple query - only filter by is_verified to avoid composite index requirements
+  const q = query(resourcesRef, where('is_verified', '==', true));
 
   const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({
+  let resources = snapshot.docs.map(doc => ({
     resource_id: doc.id,
     ...doc.data(),
   })) as SupportResource[];
+
+  // Filter by region in TypeScript if provided
+  if (region) {
+    resources = resources.filter(r => r.region === region);
+  }
+
+  // Sort by category then name in TypeScript
+  resources.sort((a, b) => {
+    const catCompare = a.category.localeCompare(b.category);
+    if (catCompare !== 0) return catCompare;
+    return a.name.localeCompare(b.name);
+  });
+
+  return resources;
 }
 
 // User Profile

@@ -3,7 +3,7 @@ import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
 import Link from 'next/link';
 import { ThemeProvider } from '@/components/ThemeProvider';
-import { ThemeToggle } from '@/components/ThemeToggle';
+import { NavActions } from '@/components/NavActions';
 
 export const metadata: Metadata = {
   title: 'brainexe — Mental Health Tracker',
@@ -30,19 +30,17 @@ export default function RootLayout({
                 <span className="font-light text-xl tracking-tight text-gray-900 dark:text-gray-100">brainexe</span>
                 <span className="font-light text-sm text-gray-500 dark:text-gray-400 mt-0.5">Mental Health Tracker</span>
               </Link>
-              <div className="flex gap-4 text-sm items-center">
-                <Link href="/support" className="px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm font-medium transition dark:bg-blue-500 dark:hover:bg-blue-600">
-                  Get Support
-                </Link>
-                <Link href="/privacy" className="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Privacy</Link>
-                <Link href="/terms" className="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Terms</Link>
-                <ThemeToggle />
-              </div>
+              <NavActions />
             </nav>
 
             <main className="max-w-4xl w-full mx-auto p-4 flex-1">{children}</main>
 
             <footer className="p-4 border-t text-center text-xs text-gray-400 dark:text-gray-500">
+              <div className="flex flex-col sm:flex-row justify-center gap-4 mb-2">
+                <Link href="/support" className="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Get Support</Link>
+                <Link href="/privacy" className="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Privacy</Link>
+                <Link href="/terms" className="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Terms</Link>
+              </div>
               &copy; 2026 brainexe. All rights reserved.
             </footer>
           </ThemeProvider>
