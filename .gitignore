@@ -1,0 +1,15 @@
+node_modules
+.next
+.env
+.env.local
+.env.*.local
+dist
+.DS_Store
+*.log
+.eslintcache
+.npm-cache-tmp
+
+
+
+docs/
+*.tmp.*
