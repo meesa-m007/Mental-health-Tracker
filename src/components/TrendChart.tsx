@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import type { CheckIn } from '@/lib/types';
 
 interface TrendChartProps {
@@ -13,6 +14,18 @@ const CHART_HEIGHT = 200;
 const CHART_PADDING = { top: 20, right: 30, bottom: 40, left: 50 };
 
 export function TrendChart({ data, type, days, className = '' }: TrendChartProps) {
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    const checkDark = () => {
+      setIsDark(document.documentElement.classList.contains('dark'));
+    };
+    checkDark();
+    const observer = new MutationObserver(checkDark);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
   const sortedData = [...data].sort((a, b) => a.log_date.localeCompare(b.log_date));
 
   // Generate all dates in range
@@ -40,6 +53,10 @@ export function TrendChart({ data, type, days, className = '' }: TrendChartProps
   let yLabel: string;
   let lineColor: string;
   let fillColor: string;
+  let gridColor: string;
+  let axisColor: string;
+  let textColor: string;
+  let pointFill: string;
 
   if (type === 'mood') {
     minVal = 0.5;
@@ -47,15 +64,20 @@ export function TrendChart({ data, type, days, className = '' }: TrendChartProps
     getValue = (d) => d ? d.mood_score : null;
     yLabel = 'Mood (1-5)';
     lineColor = '#2563eb';
-    fillColor = 'rgba(37, 99, 235, 0.1)';
+    fillColor = isDark ? 'rgba(59, 130, 246, 0.15)' : 'rgba(37, 99, 235, 0.1)';
   } else {
     minVal = -0.5;
     maxVal = 12.5;
     getValue = (d) => d ? d.sleep_duration_hours : null;
     yLabel = 'Sleep (hours)';
     lineColor = '#7c3aed';
-    fillColor = 'rgba(124, 58, 237, 0.1)';
+    fillColor = isDark ? 'rgba(139, 92, 246, 0.15)' : 'rgba(124, 58, 237, 0.1)';
   }
+
+  gridColor = isDark ? '#374151' : '#e5e7eb';
+  axisColor = isDark ? '#6b7280' : '#9ca3af';
+  textColor = isDark ? '#9ca3af' : '#6b7280';
+  pointFill = isDark ? '#1f2937' : 'white';
 
   const yScale = (val: number) =>
     CHART_PADDING.top + innerHeight - ((val - minVal) / (maxVal - minVal)) * innerHeight;
@@ -99,7 +121,7 @@ export function TrendChart({ data, type, days, className = '' }: TrendChartProps
 
   return (
     <div className={`w-full overflow-x-auto ${className}`}>
-      <div className="mb-2 text-sm text-gray-500 font-medium">{yLabel} — {days}-Day Trend</div>
+      <div className={`mb-2 text-sm font-medium ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>{yLabel} — {days}-Day Trend</div>
       <svg
         width={width}
         height={CHART_HEIGHT}
@@ -111,8 +133,8 @@ export function TrendChart({ data, type, days, className = '' }: TrendChartProps
         {/* Background grid */}
         <defs>
           <pattern id="grid" width={stepX} height={innerHeight / 4} patternUnits="userSpaceOnUse">
-            <line x1={0} y1={0} x2={0} y2={innerHeight} stroke="#e5e7eb" strokeWidth={0.5} />
-            <line x1={0} y1={0} x2={width} y2={0} stroke="#e5e7eb" strokeWidth={0.5} />
+            <line x1={0} y1={0} x2={0} y2={innerHeight} stroke={gridColor} strokeWidth={0.5} />
+            <line x1={0} y1={0} x2={width} y2={0} stroke={gridColor} strokeWidth={0.5} />
           </pattern>
         </defs>
         <rect
@@ -124,7 +146,7 @@ export function TrendChart({ data, type, days, className = '' }: TrendChartProps
         />
 
         {/* Y-axis */}
-        <g stroke="#9ca3af" strokeWidth={0.5} fontSize={11} fill="#6b7280" textAnchor="end">
+        <g stroke={axisColor} strokeWidth={0.5} fontSize={11} fill={textColor} textAnchor="end">
           {yTicks.map(tick => {
             const y = yScale(tick);
             return (
@@ -137,7 +159,7 @@ export function TrendChart({ data, type, days, className = '' }: TrendChartProps
         </g>
 
         {/* X-axis labels */}
-        <g fontSize={11} fill="#6b7280" textAnchor="middle" dominantBaseline="hanging">
+        <g fontSize={11} fill={textColor} textAnchor="middle" dominantBaseline="hanging">
           {dates.map((date, i) => {
             if (days === 30 && i % 3 !== 0) return null;
             const d = new Date(date + 'T00:00:00');
@@ -170,7 +192,7 @@ export function TrendChart({ data, type, days, className = '' }: TrendChartProps
         )}
 
         {/* Data points */}
-        <g fill="white" stroke={lineColor} strokeWidth={2}>
+        <g fill={pointFill} stroke={lineColor} strokeWidth={2}>
           {points.map((p, i) => {
             if (!p) return null;
             const d = values[i];

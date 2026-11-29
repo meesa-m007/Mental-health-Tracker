@@ -16,15 +16,16 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import type { CheckIn, AIInsight, SupportResource, UserProfile } from './types';
+import { sanitizeForFirestore } from './utils';
 
 // Check-ins
 export async function saveCheckIn(userId: string, checkIn: Omit<CheckIn, 'check_in_id' | 'created_at' | 'user_id'>) {
   const checkInsRef = collection(db, 'checkIns');
-  const docRef = await addDoc(checkInsRef, {
+  const docRef = await addDoc(checkInsRef, sanitizeForFirestore({
     ...checkIn,
     user_id: userId,
     created_at: serverTimestamp(),
-  });
+  }));
   return docRef.id;
 }
 
