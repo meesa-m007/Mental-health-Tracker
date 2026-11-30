@@ -399,7 +399,7 @@ export default function DashboardPage() {
                   <button
                     key={index}
                     onClick={() => checkIn && setSelectedDay(day)}
-                    className={`aspect-square rounded flex flex-col items-center justify-center text-sm font-medium transition ${borderColor} ${textColor} ${
+                    className={`relative aspect-square rounded flex flex-col items-center justify-center text-sm font-medium transition ${borderColor} ${textColor} ${
                       checkIn ? 'cursor-pointer' : 'cursor-default'
                     }`}
                     style={{
