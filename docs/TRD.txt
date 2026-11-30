@@ -1,0 +1,33 @@
+﻿Technical Requirements Document (TRD): Mental Health Tracker
+1. Web (Frontend)
+The frontend must deliver a responsive, calm, and accessible WebApp that runs smoothly on both mobile and desktop browsers and works on a live public URL. 
+    • Framework & UI: Built with React / Next.js using a clean, distraction-free component structure, soft calming colors, clear typography, and consistent branding.
+    • Key Screens & Flows:
+        ◦ Check-In View: Single-screen daily log for mood score/emoji, optional note, sleep duration/quality, and habit/activity tags.
+        ◦ Trends Dashboard: Interactive charts (e.g., Recharts or Chart.js) visualizing 7-day and 30-day mood and sleep trends alongside an AI insight summary card.
+        ◦ Support Directory: Easy-to-browse list of local mental health resources and helplines accessible via a persistent "Get Support" button.
+    • Client Security & Performance: Fast initial load, form validation, and strict rule that no secret API keys or private credentials are placed in client-side code or public repositories. 
+2. Backend
+The backend handles authentication, business logic, and safe communication with external AI and mental health resource APIs without exposing secrets to the browser. 
+    • API & Server Layer: Serverless functions or backend routes (e.g., Next.js API routes / Node.js) to process daily check-ins, aggregate trend data, and request AI pattern insights.
+    • Authentication & Authorization: User sign-up and sign-in flows with session/token verification so each user can read and write only their own private wellness logs.
+    • AI Insights Service: Server-side prompt orchestration that sends anonymized or user-scoped recent mood, sleep, and activity summaries to an AI model API and returns short, supportive pattern observations and self-care suggestions.
+    • Secrets & Error Handling: All API keys and service credentials stored in server-side environment variables, with clean error responses and fallback messages if an external API is slow or unavailable. 
+3. Database
+The database stores user profiles, daily wellness logs, and curated mental health resource entries reliably and securely. 
+    • Recommended Data Store: Firebase (Firestore / Realtime Database) or a managed cloud database paired with user-scoped access rules.
+    • Core Collections / Tables:
+        ◦ users: User ID, basic profile info, and preferences.
+        ◦ checkIns: User ID, date/timestamp, mood rating, optional journal note, sleep hours, sleep quality, and selected activity tags.
+        ◦ aiInsights: User ID, generated date, summary text, and suggested actions.
+        ◦ supportResources: Verified local clinics, counselors, and helpline contacts (name, region/location, contact info, notes).
+    • Data Integrity & Privacy: Indexed queries by user ID and date for fast trend charts, plus access rules ensuring private logs remain restricted to the authenticated owner.
+4. Cloud Deployment
+To meet the hackathon requirements, the application must be deployed on a live public link before the deadline with a clean repository and working demo. 
+    • Hosting & Live Link: Deploy the WebApp to a reliable cloud platform (such as Vercel, Netlify, or Firebase Hosting) generating a working public URL accessible to anyone without setup. 
+    • Environment Configuration: Configure production environment variables directly in the cloud hosting dashboard rather than committing .env files to Git. 
+    • Repository & Submission Readiness:
+        ◦ Maintain a clean, organized code repository with clear setup instructions and zero exposed keys. 
+        ◦ Verify all end-to-end user flows (sign-up/login, daily check-in, charts, AI insights, support directory) on the live URL.
+        ◦ Record and upload a presentation video (5 minutes or less) to YouTube showing the problem, solution, and live working app alongside the live link and repository link.
+
