@@ -3,9 +3,18 @@ import {
   getCheckInsAdmin,
   saveAIInsightAdmin,
   getLatestAIInsightAdmin,
+  type AdminCheckIn,
+  type AdminAIInsight,
 } from '@/lib/firestore-admin';
 import { getAuth } from 'firebase-admin/auth';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
+
+function toMillis(date: Date | { toDate?: () => Date; toMillis?: () => number }): number {
+  if (date instanceof Date) return date.getTime();
+  if (typeof date.toMillis === 'function') return date.toMillis();
+  if (typeof date.toDate === 'function') return date.toDate().getTime();
+  return Date.now();
+}
 
 // Initialize Firebase Admin if not already done (for server-side token verification)
 if (!getApps().length) {
@@ -55,7 +64,7 @@ async function verifyAuth(request: NextRequest): Promise<string | null> {
 }
 
 // AI Insight generation using server-side AI service
-async function generateAIInsight(checkIns: any[], userId: string) {
+async function generateAIInsight(checkIns: AdminCheckIn[], userId: string) {
   const recentCheckIns = checkIns.slice(0, 30); // Last 30 entries
 
   if (recentCheckIns.length < 3) {
@@ -173,7 +182,7 @@ Return JSON: { "summary": "...", "suggestions": ["...", "...", "..."] }`;
 }
 
 // Fallback insight for when everything else fails
-function getFallbackInsight(checkIns: any[]): { summary: string; suggestions: string[] } {
+function getFallbackInsight(checkIns: AdminCheckIn[]): { summary: string; suggestions: string[] } {
   if (checkIns.length === 0) {
     return {
       summary: 'Welcome to brainexe! Start your first check-in to begin tracking your mood and sleep patterns.',
@@ -219,7 +228,7 @@ export async function GET(request: NextRequest) {
     // Check for existing recent insight
     const existing = await getLatestAIInsightAdmin(userId);
     if (existing) {
-      const insightAge = Date.now() - new Date(existing.generated_at).getTime();
+      const insightAge = Date.now() - toMillis(existing.generated_at);
       // Return cached insight if less than 24 hours old
       if (insightAge < 24 * 60 * 60 * 1000) {
         return NextResponse.json({
@@ -232,7 +241,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Generate new insight
-    const checkIns = await getCheckInsAdmin(userId, 30);
+    const checkIns: AdminCheckIn[] = await getCheckInsAdmin(userId, 30);
     const insight = await generateAIInsight(checkIns, userId);
 
     // Save new insight
@@ -260,7 +269,7 @@ export async function GET(request: NextRequest) {
     try {
       const userId = await verifyAuth(request);
       if (userId) {
-        const checkIns = await getCheckInsAdmin(userId, 30);
+        const checkIns: AdminCheckIn[] = await getCheckInsAdmin(userId, 30);
         const fallback = getFallbackInsight(checkIns);
         return NextResponse.json({
           summary: fallback.summary,
@@ -289,7 +298,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const checkIns = await getCheckInsAdmin(userId, 30);
+    const checkIns: AdminCheckIn[] = await getCheckInsAdmin(userId, 30);
     const insight = await generateAIInsight(checkIns, userId);
 
     try {
@@ -316,7 +325,7 @@ export async function POST(request: NextRequest) {
     try {
       const userId = await verifyAuth(request);
       if (userId) {
-        const checkIns = await getCheckIns(userId, 30);
+        const checkIns: AdminCheckIn[] = await getCheckInsAdmin(userId, 30);
         const fallback = getFallbackInsight(checkIns);
         return NextResponse.json({
           summary: fallback.summary,
