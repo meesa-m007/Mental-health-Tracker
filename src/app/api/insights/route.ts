@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCheckIns } from '@/lib/firestore';
-import { saveAIInsight, getLatestAIInsight } from '@/lib/firestore';
+import {
+  getCheckInsAdmin,
+  saveAIInsightAdmin,
+  getLatestAIInsightAdmin,
+} from '@/lib/firestore-admin';
 import { getAuth } from 'firebase-admin/auth';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 
