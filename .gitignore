@@ -10,3 +10,6 @@ dist
 .npm-cache-tmp
 
 
+
+# Local Netlify folder
+.netlify
