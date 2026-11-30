@@ -217,7 +217,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Check for existing recent insight
-    const existing = await getLatestAIInsight(userId);
+    const existing = await getLatestAIInsightAdmin(userId);
     if (existing) {
       const insightAge = Date.now() - new Date(existing.generated_at).getTime();
       // Return cached insight if less than 24 hours old
@@ -232,12 +232,12 @@ export async function GET(request: NextRequest) {
     }
 
     // Generate new insight
-    const checkIns = await getCheckIns(userId, 30);
+    const checkIns = await getCheckInsAdmin(userId, 30);
     const insight = await generateAIInsight(checkIns, userId);
 
     // Save new insight
     try {
-      await saveAIInsight(userId, {
+      await saveAIInsightAdmin(userId, {
         period_start: checkIns[checkIns.length - 1]?.log_date || new Date().toISOString().split('T')[0],
         period_end: checkIns[0]?.log_date || new Date().toISOString().split('T')[0],
         summary: insight.summary,
@@ -260,7 +260,7 @@ export async function GET(request: NextRequest) {
     try {
       const userId = await verifyAuth(request);
       if (userId) {
-        const checkIns = await getCheckIns(userId, 30);
+        const checkIns = await getCheckInsAdmin(userId, 30);
         const fallback = getFallbackInsight(checkIns);
         return NextResponse.json({
           summary: fallback.summary,
@@ -289,11 +289,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const checkIns = await getCheckIns(userId, 30);
+    const checkIns = await getCheckInsAdmin(userId, 30);
     const insight = await generateAIInsight(checkIns, userId);
 
     try {
-      await saveAIInsight(userId, {
+      await saveAIInsightAdmin(userId, {
         period_start: checkIns[checkIns.length - 1]?.log_date || new Date().toISOString().split('T')[0],
         period_end: checkIns[0]?.log_date || new Date().toISOString().split('T')[0],
         summary: insight.summary,
