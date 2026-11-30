@@ -9,6 +9,8 @@ import type { CheckIn } from '@/lib/types';
 import { TrendChart } from '@/components/TrendChart';
 import { Calendar, TrendingUp, Brain, AlertCircle, Lightbulb, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getCalendarDays, formatDateKey, getMoodYellowShade, getMoodTextColor, getDailyQuote, isToday, getTodayDateKey } from '@/lib/utils';
+import { useIsDark } from '@/lib/hooks';
+import { LoadingState, EmptyState, ErrorState, NoCheckInsEmptyState, NoInsightsEmptyState, NoCalendarEntriesEmptyState } from '@/components/UIStates';
 
 interface AIInsight {
   summary: string;
@@ -21,6 +23,7 @@ interface AIInsight {
 export default function DashboardPage() {
   const { user, loading: authLoading, logout } = useAuth();
   const router = useRouter();
+  const isDark = useIsDark();
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -71,12 +74,10 @@ export default function DashboardPage() {
       if (response.ok) {
         const data = await response.json();
         setInsight(data);
-        // Clear error if we got data (even if fallback)
         if (data && !data.error) {
           setInsightError('');
         }
       } else {
-        // Try to get error details from response
         const errorData = await response.json().catch(() => ({}));
         setInsightError(errorData.error || 'Unable to load insights');
       }
@@ -100,7 +101,6 @@ export default function DashboardPage() {
       if (response.ok) {
         const data = await response.json();
         setInsight(data);
-        // Clear error if we got data (even if fallback)
         if (data && !data.error) {
           setInsightError('');
         }
@@ -128,7 +128,7 @@ export default function DashboardPage() {
   const avgSleep = checkIns.length
     ? (checkIns.reduce((sum, c) => sum + c.sleep_duration_hours, 0) / checkIns.length).toFixed(1)
     : '—';
-  const streak = checkIns.length;
+  const entryCount = checkIns.length;
 
   // Calendar navigation
   const prevMonth = () => {
@@ -146,7 +146,7 @@ export default function DashboardPage() {
   // Daily quote
   const dailyQuote = getDailyQuote();
 
-  if (authLoading) return <div className="flex justify-center py-12">Loading...</div>;
+  if (authLoading) return <LoadingState message="Loading dashboard…" />;
   if (!user) return null;
 
   return (
@@ -203,15 +203,15 @@ export default function DashboardPage() {
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg p-4 text-center">
               <div className="text-3xl font-light text-gray-800 dark:text-gray-100">{avgMood}</div>
-              <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">Avg Mood</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">Avg Mood ({period} days)</div>
             </div>
             <div className="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg p-4 text-center">
               <div className="text-3xl font-light text-gray-800 dark:text-gray-100">{avgSleep}h</div>
-              <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">Avg Sleep</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">Avg Sleep ({period} days)</div>
             </div>
             <div className="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg p-4 text-center">
-              <div className="text-3xl font-light text-gray-800 dark:text-gray-100">{streak}</div>
-              <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">Entries ({period}d)</div>
+              <div className="text-3xl font-light text-gray-800 dark:text-gray-100">{entryCount}</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">Entries ({period} days)</div>
             </div>
           </div>
 
@@ -234,15 +234,9 @@ export default function DashboardPage() {
             </div>
 
             {insightLoading ? (
-              <div className="flex justify-center py-6 text-gray-500 dark:text-gray-400">
-                <RefreshCw size={20} className="animate-spin text-blue-500" />
-                <span className="ml-2">Generating insights...</span>
-              </div>
+              <LoadingState message="Generating insights…" />
             ) : insightError ? (
-              <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded text-yellow-700 dark:text-yellow-300 flex items-center gap-2">
-                <AlertCircle size={18} /> {insightError}
-                <button onClick={loadInsight} className="ml-auto text-sm text-yellow-600 dark:text-yellow-400 hover:underline">Retry</button>
-              </div>
+              <ErrorState message={insightError} onRetry={loadInsight} />
             ) : insight ? (
               <div className="space-y-3">
                 <p className="text-gray-700 dark:text-gray-300 leading-relaxed">{insight.summary}</p>
@@ -279,13 +273,9 @@ export default function DashboardPage() {
                 </p>
               </div>
             ) : (
-              <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                <Lightbulb size={48} className="mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-                <p>Complete a few check-ins to unlock personalized AI insights.</p>
-                <Link href="/checkin" className="mt-4 inline-block text-blue-500 hover:underline dark:text-blue-400">
-                  Start Check-In
-                </Link>
-              </div>
+              <NoInsightsEmptyState
+                action={<Link href="/checkin" className="text-blue-500 hover:underline dark:text-blue-400 font-medium">Start Check-In</Link>}
+              />
             )}
           </div>
 
@@ -313,19 +303,13 @@ export default function DashboardPage() {
             </div>
 
             {loading ? (
-              <div className="flex justify-center py-8">Loading charts...</div>
+              <LoadingState message="Loading charts…" />
             ) : error ? (
-              <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded text-red-700 dark:text-red-300 flex items-center gap-2">
-                <AlertCircle size={18} /> {error}
-              </div>
+              <ErrorState message={error} />
             ) : checkIns.length === 0 ? (
-              <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-                <Brain size={48} className="mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-                <p>No check-in data yet. Complete your first check-in to see trends.</p>
-                <Link href="/checkin" className="mt-4 inline-block text-blue-500 hover:underline dark:text-blue-400">
-                  Start Check-In
-                </Link>
-              </div>
+              <NoCheckInsEmptyState
+                action={<Link href="/checkin" className="text-blue-500 hover:underline dark:text-blue-400 font-medium">Start Check-In</Link>}
+              />
             ) : (
               <>
                 <TrendChart data={checkIns} type="mood" days={period} />
@@ -399,9 +383,7 @@ export default function DashboardPage() {
 
                 const bgColor = checkIn
                   ? getMoodYellowShade(checkIn.mood_score)
-                  : isCurrentMonth
-                    ? 'transparent'
-                    : 'transparent';
+                  : 'transparent';
                 const textColor = checkIn
                   ? getMoodTextColor(checkIn.mood_score)
                   : isCurrentMonth
@@ -416,16 +398,18 @@ export default function DashboardPage() {
                 return (
                   <button
                     key={index}
-                    onClick={() => setSelectedDay(day)}
-                    className={`aspect-square rounded flex flex-col items-center justify-center text-sm font-medium transition ${borderColor} ${textColor}`}
+                    onClick={() => checkIn && setSelectedDay(day)}
+                    className={`aspect-square rounded flex flex-col items-center justify-center text-sm font-medium transition ${borderColor} ${textColor} ${
+                      checkIn ? 'cursor-pointer' : 'cursor-default'
+                    }`}
                     style={{
                       backgroundColor: checkIn ? bgColor : undefined,
                       color: checkIn ? textColor : undefined,
                     }}
-                    disabled={!checkIn && !isTodayDate}
+                    disabled={!checkIn}
                     aria-label={checkIn
                       ? `${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}: Mood ${checkIn.mood_score}/5 (${checkIn.mood_label})`
-                      : day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                      : `${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} — No entry`}
                   >
                     <span className="relative z-10">{day.getDate()}</span>
                     {checkIn && (
@@ -448,7 +432,7 @@ export default function DashboardPage() {
                   return (
                     <div className="text-sm text-gray-600 dark:text-gray-300 space-y-1">
                       <p>Mood: <span className="font-medium">{ci.mood_label} ({ci.mood_score}/5)</span></p>
-                      <p>Sleep: <span className="font-medium">{ci.sleep_duration_hours}h ({ci.sleep_quality})</span></p>
+                      <p>Sleep: <span className="font-medium">{ci.sleep_duration_hours === 0 ? 'Not tracked' : ci.sleep_duration_hours + 'h'} ({ci.sleep_quality})</span></p>
                       {ci.journal_note && <p>Note: <span className="font-medium">{ci.journal_note}</span></p>}
                       {ci.activities.length > 0 && (
                         <p>Activities: <span className="font-medium">{ci.activities.join(', ')}</span></p>
@@ -457,6 +441,9 @@ export default function DashboardPage() {
                   );
                 })()}
               </div>
+            )}
+            {!selectedDay && checkIns.length === 0 && (
+              <NoCalendarEntriesEmptyState />
             )}
           </div>
 

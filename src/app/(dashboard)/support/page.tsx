@@ -6,25 +6,17 @@ import { useEffect, useState } from 'react';
 import { getSupportResources } from '@/lib/firestore';
 import type { SupportResource } from '@/lib/types';
 import { MapPin, Phone, Globe, AlertCircle, CheckCircle } from 'lucide-react';
+import { useIsDark } from '@/lib/hooks';
+import { LoadingState, ErrorState, EmptyState } from '@/components/UIStates';
 
 export default function SupportPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
+  const isDark = useIsDark();
   const [resources, setResources] = useState<SupportResource[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<string>('all');
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    const checkDark = () => {
-      setIsDark(document.documentElement.classList.contains('dark'));
-    };
-    checkDark();
-    const observer = new MutationObserver(checkDark);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -52,21 +44,26 @@ export default function SupportPage() {
 
   const categories = [...new Set(resources.map(r => r.category))].sort();
 
-  if (authLoading) return <div className="flex justify-center py-12">Loading...</div>;
+  if (authLoading) return <LoadingState message="Loading support resources…" />;
   if (!user) return null;
 
   const filteredResources = filter === 'all'
     ? resources
     : resources.filter(r => r.category === filter);
 
+  const textPrimary = isDark ? 'text-gray-100' : 'text-gray-900';
+  const textSecondary = isDark ? 'text-gray-400' : 'text-gray-600';
+  const borderColor = isDark ? 'border-gray-700' : 'border-gray-200';
+  const cardBg = isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200';
+
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <header className="border-b pb-4 border-gray-200 dark:border-gray-700">
-        <h1 className="text-2xl font-light text-gray-900 dark:text-gray-100">Get Support</h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-1">Verified mental health resources and crisis helplines</p>
+      <header className={`border-b pb-4 ${borderColor}`}>
+        <h1 className={`text-2xl font-light ${textPrimary}`}>Get Support</h1>
+        <p className={`${textSecondary} mt-1`}>Verified mental health resources and crisis helplines</p>
       </header>
 
-      {error && <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded text-red-700 dark:text-red-300 flex items-center gap-2"><AlertCircle size={18} /> {error}</div>}
+      {error && <ErrorState message={error} onRetry={loadResources} />}
 
       {/* Crisis banner */}
       <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
@@ -118,16 +115,17 @@ export default function SupportPage() {
 
       {/* Resources list */}
       {loading ? (
-        <div className="flex justify-center py-8 text-gray-500 dark:text-gray-400">Loading resources...</div>
+        <LoadingState message="Loading resources…" />
       ) : filteredResources.length === 0 ? (
-        <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-          <CheckCircle size={48} className="mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-          <p>No resources found for this category.</p>
-        </div>
+        <EmptyState
+          icon={<CheckCircle size={48} />}
+          title="No resources found"
+          description="Try selecting a different category or check back later."
+        />
       ) : (
         <div className="space-y-3">
           {filteredResources.map(resource => (
-            <div key={resource.resource_id} className="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg p-4">
+            <div key={resource.resource_id} className={`rounded-lg p-4 ${cardBg}`}>
               <div className="flex items-start gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">

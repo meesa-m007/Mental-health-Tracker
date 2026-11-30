@@ -20,7 +20,7 @@ export function NavActions() {
   if (user) {
     return (
       <div className="flex gap-4 text-sm items-center">
-        <Link href="/support" className="px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm font-medium transition dark:bg-blue-500 dark:hover:bg-blue-600">
+        <Link href="/support" className="px-3 py-1.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-50 dark:hover:bg-gray-800 text-sm font-medium transition">
           Get Support
         </Link>
         <ThemeToggle />

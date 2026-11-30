@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { CheckIn } from '@/lib/types';
+import { useIsDark } from '@/lib/hooks';
 
 interface TrendChartProps {
   data: CheckIn[];
@@ -14,17 +15,7 @@ const CHART_HEIGHT = 200;
 const CHART_PADDING = { top: 20, right: 30, bottom: 40, left: 50 };
 
 export function TrendChart({ data, type, days, className = '' }: TrendChartProps) {
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    const checkDark = () => {
-      setIsDark(document.documentElement.classList.contains('dark'));
-    };
-    checkDark();
-    const observer = new MutationObserver(checkDark);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, []);
+  const isDark = useIsDark();
 
   const sortedData = [...data].sort((a, b) => a.log_date.localeCompare(b.log_date));
 
@@ -118,6 +109,7 @@ export function TrendChart({ data, type, days, className = '' }: TrendChartProps
 
   // Y-axis ticks
   const yTicks = type === 'mood' ? [1, 2, 3, 4, 5] : [0, 3, 6, 9, 12];
+  const moodLabels = { 1: 'Very Low', 2: 'Low', 3: 'Neutral', 4: 'Good', 5: 'Very Good' };
 
   return (
     <div className={`w-full overflow-x-auto ${className}`}>
@@ -149,10 +141,11 @@ export function TrendChart({ data, type, days, className = '' }: TrendChartProps
         <g stroke={axisColor} strokeWidth={0.5} fontSize={11} fill={textColor} textAnchor="end">
           {yTicks.map(tick => {
             const y = yScale(tick);
+            const label = type === 'mood' ? moodLabels[tick as keyof typeof moodLabels] : tick;
             return (
               <g key={tick}>
                 <line x1={CHART_PADDING.left} y1={y} x2={width - CHART_PADDING.right} y2={y} strokeDasharray="2,2" />
-                <text x={CHART_PADDING.left - 8} y={y + 4}>{tick}</text>
+                <text x={CHART_PADDING.left - 8} y={y + 4} fontSize={10}>{label}</text>
               </g>
             );
           })}
@@ -223,7 +216,7 @@ export function TrendChart({ data, type, days, className = '' }: TrendChartProps
               stroke="white"
               strokeWidth={1.5}
             >
-              <title>{dates[i]}: {quality} sleep</title>
+              <title>{dates[i]}: {d.sleep_duration_hours}h sleep — {quality} quality</title>
             </circle>
           );
         })}
