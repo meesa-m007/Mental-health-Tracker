@@ -8,12 +8,20 @@ import {
 } from '@/lib/firestore-admin';
 import { getAuth } from 'firebase-admin/auth';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
+// Client-side fallback
+import { getCheckIns } from '@/lib/firestore';
 
-function toMillis(date: Date | { toDate?: () => Date; toMillis?: () => number }): number {
+function toMillis(date: Date | { toDate?: () => Date; toMillis?: () => number } | null | undefined): number {
+  if (!date) return 0;
   if (date instanceof Date) return date.getTime();
   if (typeof date.toMillis === 'function') return date.toMillis();
   if (typeof date.toDate === 'function') return date.toDate().getTime();
-  return Date.now();
+  if (typeof date === 'number') return date;
+  if (typeof date === 'string') {
+    const parsed = Date.parse(date);
+    return isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
 }
 
 // Initialize Firebase Admin if not already done (for server-side token verification)
@@ -102,14 +110,16 @@ async function generateAIInsight(checkIns: AdminCheckIn[], userId: string) {
   const suggestions: string[] = [];
 
   // Mood trend analysis
-  const firstHalfMood = moodScores.slice(0, Math.floor(moodScores.length / 2));
-  const secondHalfMood = moodScores.slice(Math.floor(moodScores.length / 2));
-  const firstAvg = firstHalfMood.reduce((a, b) => a + b, 0) / firstHalfMood.length;
-  const secondAvg = secondHalfMood.reduce((a, b) => a + b, 0) / secondHalfMood.length;
+  // recentCheckIns is sorted newest-first, so moodScores[0] is newest, moodScores[last] is oldest
+  const midpoint = Math.floor(moodScores.length / 2);
+  const newerMood = moodScores.slice(0, midpoint);
+  const olderMood = moodScores.slice(midpoint);
+  const newerAvg = newerMood.reduce((a, b) => a + b, 0) / newerMood.length;
+  const olderAvg = olderMood.reduce((a, b) => a + b, 0) / olderMood.length;
 
-  if (secondAvg > firstAvg + 0.3) {
+  if (newerAvg > olderAvg + 0.3) {
     summary += 'Your mood has been improving recently. ';
-  } else if (secondAvg < firstAvg - 0.3) {
+  } else if (newerAvg < olderAvg - 0.3) {
     summary += 'Your mood has dipped recently. ';
     suggestions.push('Consider what changed in your routine and prioritize rest.');
   } else {
@@ -139,7 +149,7 @@ async function generateAIInsight(checkIns: AdminCheckIn[], userId: string) {
     );
   }
 
-  // Try to enhance with AI service if configured
+  // Try to enhance with AI service if configured (with timeout)
   const aiApiKey = process.env.AI_SERVICE_API_KEY;
   if (aiApiKey && aiApiKey !== 'process.env.AI_SERVICE_API_KEY') {
     try {
@@ -150,6 +160,10 @@ async function generateAIInsight(checkIns: AdminCheckIn[], userId: string) {
 - Low sleep days (<6h): ${lowSleepDays}/${recentCheckIns.length}
 - Top activities: ${topActivities.join(', ') || 'none logged'}
 Return JSON: { "summary": "...", "suggestions": ["...", "...", "..."] }`;
+
+      // Add timeout to prevent 502 from hanging external request
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000); // 8s timeout
 
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -166,7 +180,10 @@ Return JSON: { "summary": "...", "suggestions": ["...", "...", "..."] }`;
           max_tokens: 300,
           temperature: 0.7,
         }),
+        signal: controller.signal,
       });
+
+      clearTimeout(timeoutId);
 
       if (response.ok) {
         const data = await response.json();
@@ -174,7 +191,7 @@ Return JSON: { "summary": "...", "suggestions": ["...", "...", "..."] }`;
         return aiResult;
       }
     } catch {
-      // Fall back to rule-based insights if AI fails
+      // Fall back to rule-based insights if AI fails (timeout, network, parse error, etc.)
     }
   }
 
@@ -219,8 +236,9 @@ function getFallbackInsight(checkIns: AdminCheckIn[]): { summary: string; sugges
 }
 
 export async function GET(request: NextRequest) {
+  let userId: string | null = null;
   try {
-    const userId = await verifyAuth(request);
+    userId = await verifyAuth(request);
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -229,8 +247,8 @@ export async function GET(request: NextRequest) {
     const existing = await getLatestAIInsightAdmin(userId);
     if (existing) {
       const insightAge = Date.now() - toMillis(existing.generated_at);
-      // Return cached insight if less than 24 hours old
-      if (insightAge < 24 * 60 * 60 * 1000) {
+      // Return cached insight if less than 24 hours old (and valid date)
+      if (insightAge > 0 && insightAge < 24 * 60 * 60 * 1000) {
         return NextResponse.json({
           summary: existing.summary,
           suggestions: existing.suggestions,
@@ -241,14 +259,21 @@ export async function GET(request: NextRequest) {
     }
 
     // Generate new insight
-    const checkIns: AdminCheckIn[] = await getCheckInsAdmin(userId, 30);
+    let checkIns: AdminCheckIn[] = [];
+    try {
+      checkIns = await getCheckInsAdmin(userId, 30);
+    } catch (adminError) {
+      console.warn('Admin SDK failed, falling back to client SDK:', adminError);
+      checkIns = await getCheckIns(userId, 30);
+    }
+
     const insight = await generateAIInsight(checkIns, userId);
 
     // Save new insight
     try {
       await saveAIInsightAdmin(userId, {
-        period_start: checkIns[checkIns.length - 1]?.log_date || new Date().toISOString().split('T')[0],
-        period_end: checkIns[0]?.log_date || new Date().toISOString().split('T')[0],
+        period_start: checkIns.length > 0 ? checkIns[checkIns.length - 1].log_date : new Date().toISOString().split('T')[0],
+        period_end: checkIns.length > 0 ? checkIns[0].log_date : new Date().toISOString().split('T')[0],
         summary: insight.summary,
         suggestions: insight.suggestions,
       });
@@ -267,9 +292,14 @@ export async function GET(request: NextRequest) {
 
     // Try to provide a fallback insight even on error
     try {
-      const userId = await verifyAuth(request);
       if (userId) {
-        const checkIns: AdminCheckIn[] = await getCheckInsAdmin(userId, 30);
+        let checkIns: AdminCheckIn[] = [];
+        try {
+          checkIns = await getCheckInsAdmin(userId, 30);
+        } catch (adminError) {
+          console.warn('Admin SDK failed in fallback, falling back to client SDK:', adminError);
+          checkIns = await getCheckIns(userId, 30);
+        }
         const fallback = getFallbackInsight(checkIns);
         return NextResponse.json({
           summary: fallback.summary,
@@ -292,19 +322,27 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   // Force regenerate insight
+  let userId: string | null = null;
   try {
-    const userId = await verifyAuth(request);
+    userId = await verifyAuth(request);
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const checkIns: AdminCheckIn[] = await getCheckInsAdmin(userId, 30);
+    let checkIns: AdminCheckIn[] = [];
+    try {
+      checkIns = await getCheckInsAdmin(userId, 30);
+    } catch (adminError) {
+      console.warn('Admin SDK failed, falling back to client SDK:', adminError);
+      checkIns = await getCheckIns(userId, 30);
+    }
+
     const insight = await generateAIInsight(checkIns, userId);
 
     try {
       await saveAIInsightAdmin(userId, {
-        period_start: checkIns[checkIns.length - 1]?.log_date || new Date().toISOString().split('T')[0],
-        period_end: checkIns[0]?.log_date || new Date().toISOString().split('T')[0],
+        period_start: checkIns.length > 0 ? checkIns[checkIns.length - 1].log_date : new Date().toISOString().split('T')[0],
+        period_end: checkIns.length > 0 ? checkIns[0].log_date : new Date().toISOString().split('T')[0],
         summary: insight.summary,
         suggestions: insight.suggestions,
       });
@@ -323,9 +361,14 @@ export async function POST(request: NextRequest) {
 
     // Try to provide a fallback insight even on error
     try {
-      const userId = await verifyAuth(request);
       if (userId) {
-        const checkIns: AdminCheckIn[] = await getCheckInsAdmin(userId, 30);
+        let checkIns: AdminCheckIn[] = [];
+        try {
+          checkIns = await getCheckInsAdmin(userId, 30);
+        } catch (adminError) {
+          console.warn('Admin SDK failed in fallback, falling back to client SDK:', adminError);
+          checkIns = await getCheckIns(userId, 30);
+        }
         const fallback = getFallbackInsight(checkIns);
         return NextResponse.json({
           summary: fallback.summary,
